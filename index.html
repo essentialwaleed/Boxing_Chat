@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>حلبة الدردشة والملاكمة</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: #0f172a;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px;
+    }
+    .app {
+      width: 100%;
+      max-width: 520px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 14px;
+    }
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    h1 { font-size: 1.15rem; margin: 0; }
+    .role-buttons { display: flex; gap: 8px; margin-top: 10px; }
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    button:active { transform: scale(0.96); }
+    .role-btn { flex: 1; background: #334155; color: #fff; }
+    .role-btn.active.saudi { background: #15803d; color: #fff; }
+    .role-btn.active.palestine { background: #b91c1c; color: #fff; }
+
+    .ring {
+      background: radial-gradient(circle at top, #334155, #0f172a);
+      border-radius: 14px;
+      padding: 12px;
+      border: 1px solid #475569;
+    }
+    .fighters {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      align-items: center;
+      text-align: center;
+    }
+    .fighter-box {
+      background: rgba(15, 23, 42, 0.75);
+      border-radius: 12px;
+      padding: 10px;
+      transition: transform 0.15s ease;
+    }
+    .fighter-box.hit { transform: translateX(6px); outline: 2px solid #ef4444; }
+    .fighter-box.punch { transform: scale(1.04); outline: 2px solid #22c55e; }
+    .avatar {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 6px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      border: 3px solid #cbd5e1;
+    }
+    .avatar.saudi { background: #3b2314; border-color: #22c55e; }
+    .avatar.palestine { background: #f3d2b3; border-color: #ef4444; }
+    .hp-bar {
+      width: 100%;
+      height: 10px;
+      background: #0f172a;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .hp-fill {
+      height: 100%;
+      background: #22c55e;
+      transition: width 0.25s ease, background-color 0.25s ease;
+    }
+    .hp-fill.low { background: #ef4444; }
+    .status-banner {
+      margin-top: 10px;
+      text-align: center;
+      font-size: 0.9rem;
+      color: #fde047;
+      min-height: 22px;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .jab { background: #2563eb; color: #fff; }
+    .hook { background: #dc2626; color: #fff; }
+    .block { background: #d97706; color: #fff; }
+    .reset-btn { background: #475569; color: #fff; padding: 6px 10px; font-size: 0.8rem; }
+
+    .chat-box {
+      height: 190px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 8px;
+      background: #0f172a;
+      border-radius: 12px;
+      margin-bottom: 10px;
+    }
+    .msg {
+      padding: 8px 10px;
+      border-radius: 10px;
+      max-width: 85%;
+      font-size: 0.9rem;
+      line-height: 1.35;
+    }
+    .msg.saudi { background: #14532d; align-self: flex-start; }
+    .msg.palestine { background: #7f1d1d; align-self: flex-end; }
+    .msg-sender { font-size: 0.72rem; opacity: 0.8; margin-bottom: 2px; }
+    .chat-form { display: flex; gap: 8px; }
+    input {
+      flex: 1;
+      background: #0f172a;
+      border: 1px solid #475569;
+      color: #fff;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+    }
+    .send-btn { background: #16a34a; color: #fff; }
+    .notice { font-size: 0.78rem; color: #4ade80; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <div class="header-row">
+        <h1>🥊 حلبة الدردشة والملاكمة</h1>
+        <button class="reset-btn" onclick="resetMatch()">إعادة المباراة</button>
+      </div>
+      <div class="role-buttons">
+        <button id="btn-saudi" class="role-btn saudi active" onclick="selectRole('saudi')">🇸🇦 الملاكم السعودي</button>
+        <button id="btn-palestine" class="role-btn palestine" onclick="selectRole('palestine')">🇵🇸 الملاكم الفلسطيني</button>
+      </div>
+      <div id="config-notice" class="notice">متصل بقاعدة البيانات الفورية (يعمل بين جهازك وجهاز صديقك).</div>
+    </div>
+
+    <div class="card ring">
+      <div class="fighters">
+        <div id="box-saudi" class="fighter-box">
+          <div class="avatar saudi">🧔🏾‍♂️</div>
+          <div><strong>السعودي</strong></div>
+          <div id="hp-saudi-text">100 HP</div>
+          <div class="hp-bar"><div id="hp-saudi-bar" class="hp-fill" style="width:100%"></div></div>
+        </div>
+        <div id="box-palestine" class="fighter-box">
+          <div class="avatar palestine">🧔🏻‍♂️</div>
+          <div><strong>الفلسطيني</strong></div>
+          <div id="hp-palestine-text">100 HP</div>
+          <div class="hp-bar"><div id="hp-palestine-bar" class="hp-fill" style="width:100%"></div></div>
+        </div>
+      </div>
+
+      <div id="status-banner" class="status-banner">جاهز للبدء!</div>
+
+      <div class="controls">
+        <button class="jab" onclick="performMove('jab')">لكمة سريعة (-10)</button>
+        <button class="hook" onclick="performMove('hook')">ضربة قوية (-20)</button>
+        <button class="block" onclick="performMove('block')">صدّ / دفاع</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div id="chat-box" class="chat-box"></div>
+      <form class="chat-form" onsubmit="sendMessage(event)">
+        <input id="chat-input" type="text" placeholder="اكتب رسالتك هنا..." autocomplete="off" />
+        <button class="send-btn" type="submit">إرسال</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://flwwgguufapsbekxudpd.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_xCBcO7rSbnMDW7tjwxbs3Q_ZgSKZEtK";
+
+    let myRole = "saudi";
+    let isBlocking = false;
+    let gameState = { saudi_hp: 100, palestinian_hp: 100, last_action: "جاهز للبدء!" };
+
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    function selectRole(role) {
+      myRole = role;
+      document.getElementById("btn-saudi").classList.toggle("active", role === "saudi");
+      document.getElementById("btn-palestine").classList.toggle("active", role === "palestine");
+    }
+
+    function renderGame(state) {
+      gameState = state;
+      const sHp = Math.max(0, Math.min(100, state.saudi_hp ?? 100));
+      const pHp = Math.max(0, Math.min(100, state.palestinian_hp ?? 100));
+
+      document.getElementById("hp-saudi-text").textContent = `${sHp} HP`;
+      document.getElementById("hp-palestine-text").textContent = `${pHp} HP`;
+
+      const sBar = document.getElementById("hp-saudi-bar");
+      const pBar = document.getElementById("hp-palestine-bar");
+      sBar.style.width = `${sHp}%`;
+      pBar.style.width = `${pHp}%`;
+      sBar.classList.toggle("low", sHp <= 35);
+      pBar.classList.toggle("low", pHp <= 35);
+
+      let bannerText = state.last_action || "جاهز للبدء!";
+      if (sHp === 0) bannerText = "🏆 فاز الملاكم الفلسطيني بالضربة القاضية!";
+      if (pHp === 0) bannerText = "🏆 فاز الملاكم السعودي بالضربة القاضية!";
+      document.getElementById("status-banner").textContent = bannerText;
+    }
+
+    function animateAction(attacker, defender, isBlock) {
+      const attBox = document.getElementById(`box-${attacker}`);
+      const defBox = document.getElementById(`box-${defender}`);
+      if (isBlock) {
+        attBox.classList.add("punch");
+        setTimeout(() => attBox.classList.remove("punch"), 250);
+        return;
+      }
+      attBox.classList.add("punch");
+      defBox.classList.add("hit");
+      setTimeout(() => {
+        attBox.classList.remove("punch");
+        defBox.classList.remove("hit");
+      }, 250);
+    }
+
+    async function syncGameState(newState) {
+      renderGame(newState);
+      await supabaseClient
+        .from("game_state")
+        .update({
+          saudi_hp: newState.saudi_hp,
+          palestinian_hp: newState.palestinian_hp,
+          last_action: newState.last_action,
+          updated_at: new Date().toISOString()
+        })
+        .eq("id", 1);
+    }
+
+    async function performMove(move) {
+      const attacker = myRole;
+      const defender = myRole === "saudi" ? "palestine" : "saudi";
+      const attackerName = attacker === "saudi" ? "السعودي" : "الفلسطيني";
+      const defenderName = defender === "saudi" ? "السعودي" : "الفلسطيني";
+
+      if (gameState.saudi_hp <= 0 || gameState.palestinian_hp <= 0) {
+        document.getElementById("status-banner").textContent = "المباراة انتهت! اضغط إعادة المباراة.";
+        return;
+      }
+
+      if (move === "block") {
+        isBlocking = true;
+        animateAction(attacker, defender, true);
+        await syncGameState({
+          ...gameState,
+          last_action: `🛡️ ${attackerName} رفع دفاعه واستعد للصد!`
+        });
+        setTimeout(() => { isBlocking = false; }, 1200);
+        return;
+      }
+
+      const rawDamage = move === "hook" ? 20 : 10;
+      const finalDamage = isBlocking ? Math.max(3, Math.floor(rawDamage / 2)) : rawDamage;
+      const moveLabel = move === "hook" ? "ضربة قوية" : "لكمة سريعة";
+
+      const nextState = {
+        ...gameState,
+        saudi_hp: defender === "saudi" ? Math.max(0, gameState.saudi_hp - finalDamage) : gameState.saudi_hp,
+        palestinian_hp: defender === "palestine" ? Math.max(0, gameState.palestinian_hp - finalDamage) : gameState.palestinian_hp,
+        last_action: `🥊 ${attackerName} وجّه ${moveLabel} لـ ${defenderName} (-${finalDamage} HP)`
+      };
+
+      animateAction(attacker, defender, false);
+      await syncGameState(nextState);
+    }
+
+    async function resetMatch() {
+      await syncGameState({
+        saudi_hp: 100,
+        palestinian_hp: 100,
+        last_action: "🔄 بدأت مباراة جديدة!"
+      });
+    }
+
+    function appendMessage(msg) {
+      const chatBox = document.getElementById("chat-box");
+      const div = document.createElement("div");
+      const roleClass = msg.sender === "الفلسطيني" ? "palestine" : "saudi";
+      div.className = `msg ${roleClass}`;
+      div.innerHTML = `<div class="msg-sender">${msg.sender}</div><div>${msg.content}</div>`;
+      chatBox.appendChild(div);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    async function sendMessage(e) {
+      e.preventDefault();
+      const input = document.getElementById("chat-input");
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = "";
+
+      const senderName = myRole === "saudi" ? "السعودي" : "الفلسطيني";
+      const msgObj = { sender: senderName, content: text };
+
+      appendMessage(msgObj);
+      await supabaseClient.from("messages").insert([msgObj]);
+    }
+
+    async function initRealtime() {
+      renderGame(gameState);
+
+      const { data: initialState } = await supabaseClient
+        .from("game_state")
+        .select("*")
+        .eq("id", 1)
+        .single();
+      if (initialState) renderGame(initialState);
+
+      const { data: oldMessages } = await supabaseClient
+        .from("messages")
+        .select("*")
+        .order("id", { ascending: true })
+        .limit(50);
+      if (oldMessages) oldMessages.forEach(appendMessage);
+
+      supabaseClient
+        .channel("boxing-chat-room")
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "game_state" }, (payload) => {
+          renderGame(payload.new);
+        })
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, (payload) => {
+          const senderName = myRole === "saudi" ? "السعودي" : "الفلسطيني";
+          if (payload.new.sender !== senderName) {
+            appendMessage(payload.new);
+          }
+        })
+        .subscribe();
+    }
+
+    initRealtime();
+  </script>
+</body>
+</html>
